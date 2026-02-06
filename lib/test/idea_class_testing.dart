@@ -1,5 +1,7 @@
+// dart
 import '../models/idea.dart';
-import '../widgets/IdeaForm.dart';
+import '../widgets/idea_form.dart';
+import '../widgets/idea_tile.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -23,7 +25,20 @@ class IdeaPage extends StatefulWidget {
 }
 
 class _IdeaPageState extends State<IdeaPage> {
-  Idea _idea = Idea();
+  List<Idea> _ideas = [Idea(), Idea()]; // ahora hay dos ideas por defecto
+
+  String _formatTimeChecked(DateTime? dt) {
+    if (dt == null) return '(nunca)';
+    return dt.toLocal().toString().split('.').first;
+  }
+
+  void _onReorder(int oldIndex, int newIndex) {
+    setState(() {
+      if (newIndex > oldIndex) newIndex -= 1;
+      final item = _ideas.removeAt(oldIndex);
+      _ideas.insert(newIndex, item);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,22 +50,57 @@ class _IdeaPageState extends State<IdeaPage> {
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
-            Text('ID: ${_idea.id}', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
-            Text('Título: ${_idea.title.isEmpty ? "(vacío)" : _idea.title}'),
-            SizedBox(height: 8),
-            Text('Notas: ${_idea.notes.isEmpty ? "(vacío)" : _idea.notes}'),
-            SizedBox(height: 24),
+            Expanded(
+              child: ReorderableListView(
+                onReorder: _onReorder,
+                children: _ideas.map((idea) {
+                  return Container(
+                    key: ValueKey(idea.id),
+                    margin: const EdgeInsets.only(bottom: 8.0),
+                    child: IdeaTile(
+                      idea: idea,
+                      onTimeCheckedChanged: (newTime) {
+                        setState(() {
+                          final idx = _ideas.indexWhere((i) => i.id == idea.id);
+                          if (idx != -1) _ideas[idx].timeChecked = newTime;
+                        });
+                      },
+                      onTap: () async {
+                        final updatedIdea = await showEditIdeaDialog(context, idea);
+                        if (updatedIdea != null) {
+                          setState(() {
+                            final idx = _ideas.indexWhere((i) => i.id == idea.id);
+                            if (idx != -1) _ideas[idx] = updatedIdea;
+                          });
+                        }
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            SizedBox(height: 16),
+            // detalles de cada idea
+            ..._ideas.map((i) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('ID: ${i.id}', style: TextStyle(fontWeight: FontWeight.bold)),
+                    SizedBox(height: 4),
+                    Text('Título: ${i.title.isEmpty ? "(vacío)" : i.title}'),
+                    SizedBox(height: 4),
+                    Text('Notas: ${i.notes.isEmpty ? "(vacío)" : i.notes}'),
+                    SizedBox(height: 4),
+                    Text('Última comprobación: ${_formatTimeChecked(i.timeChecked)}'),
+                    SizedBox(height: 12),
+                  ],
+                )).toList(),
             ElevatedButton(
-              onPressed: () async {
-                final updatedIdea = await showEditIdeaDialog(context, _idea);
-                if (updatedIdea != null) {
-                  setState(() {
-                    _idea = updatedIdea;
-                  });
-                }
+              onPressed: () {
+                setState(() {
+                  _ideas.add(Idea()); // añade otra idea si se desea
+                });
               },
-              child: Text('Editar Idea'),
+              child: Text('Añadir idea'),
             ),
           ],
         ),
